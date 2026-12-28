@@ -31,6 +31,7 @@
 </div>
 <div id="kinds" role="group" aria-label="What to show">
   <button type="button" data-kind="all" aria-pressed="true">Everything</button>
+  <button type="button" data-kind="essays" aria-pressed="false">Essays</button>
   <button type="button" data-kind="people" aria-pressed="false">People</button>
   <button type="button" data-kind="projects" aria-pressed="false">Projects</button>
   <button type="button" data-kind="ideas" aria-pressed="false">Ideas</button>
@@ -38,11 +39,13 @@
 </div>
 <nav id="tools" aria-label="Tools">
   <div id="find" role="search"><input id="q" type="search" placeholder="Search your brain" aria-label="Search your brain" autocomplete="off" spellcheck="false"><ul id="hits" hidden></ul></div>
-  <button id="b-new" type="button">What’s new <b></b></button>
+  <button id="b-found" type="button">Insights <b></b></button>
+  <button id="b-new" type="button" aria-label="What’s new"><span>What’s new</span><em>New</em> <b></b></button>
   <button id="b-health" type="button"><i></i><span>Status</span></button>
 </nav>
 <aside id="legend" aria-label="Areas and agents"></aside>
 <section id="panel" hidden aria-live="polite"><button id="close" type="button" aria-label="Close">×</button><div id="body" tabindex="-1"></div></section>
+<div id="card" hidden><button id="card-go" type="button"></button><button id="card-x" type="button" aria-label="Hide this insight">×</button></div>
 <footer>
   <button id="play" type="button" aria-label="Replay how the brain grew">▶</button>
   <div id="time"><canvas id="bars" aria-hidden="true"></canvas><input id="slider" type="range" min="0" max="1000" value="1000" aria-label="Point in time"></div>

@@ -9,12 +9,12 @@ const SRC = window.BRAIN_SOURCE || {graph: () => getJson("api/graph"), health: (
 const COLORS = {context: "#7fd6ff"};
 const SPARE = ["#f4f06a", "#5ff0e6", "#ff9ea0", "#c7f28a"];
 const NAMES = {context: "Your context"};
-const FOLDERS = {me: "You", people: "People", orgs: "Organizations", projects: "Projects", decisions: "Decisions", topics: "Topics", sources: "Sources", health: "Your health"};
+const FOLDERS = {me: "You", people: "People", orgs: "Organizations", projects: "Projects", decisions: "Decisions", topics: "Topics", sources: "Sources", health: "Your health", essays: "Essays"};
 const STATES = {ok: "Working", working: "Running now", minor: "Small failure", problem: "Needs attention", active: "Active", quiet: "Quiet", none: "Nothing recorded yet"};
 const STATE_COLOR = {ok: "#52e0a0", working: "#6aa8ff", minor: "#ffc24b", problem: "#ff5d6c", active: "#e9eefb", quiet: "#7a84a6", none: "#4c5575"};
 // where each area sits: your context is the left hemisphere, research domains are the right
 const HOME = {"context/me": [-.34, .22, 1], "context/decisions": [-.62, -.02, .72], "context/projects": [-.42, .58, .42], "context/people": [-.86, -.08, .12],
-  "context/orgs": [-.7, .42, -.14], "context/topics": [-.32, .7, -.3], "context/sources": [-.55, .12, -.78], "context/health": [-.55, -.42, -.05]};
+  "context/orgs": [-.7, .42, -.14], "context/topics": [-.32, .7, -.3], "context/sources": [-.55, .12, -.78], "context/health": [-.55, -.42, -.05], "context/essays": [-.8, .34, .52]};
 const FREE = [[.36, .02, .62], [.4, -.24, -.66], [.34, .58, -.52], [.78, .1, -.4], [.3, -.1, 0]];
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -23,7 +23,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;",
 const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
 const color = v => v.startsWith("context/") ? SHADE[v.slice(8)] || COLORS.context : COLORS[v] || SPARE[[...v].reduce((a, c) => a + c.charCodeAt(0), 0) % SPARE.length];
 // your own pages stay in one cool family, so that every other color means research
-const SHADE = {me: "#ffffff", people: "#58e6ff", orgs: "#5aa2ff", projects: "#b9ecff", decisions: "#8f9dff", topics: "#3fc4f0", sources: "#7c9ddb", health: "#c9d4ff"};
+const SHADE = {me: "#ffffff", people: "#58e6ff", orgs: "#5aa2ff", projects: "#b9ecff", decisions: "#8f9dff", topics: "#3fc4f0", sources: "#7c9ddb", health: "#c9d4ff", essays: "#2f8dff"};
 const tint = n => n.vault === "context" ? SHADE[n.folder] || COLORS.context : color(n.vault);
 const nameOf = v => v.startsWith("context/") ? folderOf(v.slice(8)) : NAMES[v] || v.replace(/-/g, " ").replace(/^./, c => c.toUpperCase());
 const folderOf = f => FOLDERS[f] || f.replace(/-/g, " ").replace(/^./, c => c.toUpperCase());
@@ -50,7 +50,7 @@ const sideOn = s => view === "all" || (view === "you") === (s < 0), sideOf = v =
 const uses = a => [...a.reads, ...a.writes], agentOn = a => uses(a).some(w => w === "*" || sideOn(sideOf(w)));
 const ideaOn = c => view === "all" || (view === "you" ? c.left : c.right) >= 2;
 // which kind of thing: "all", "people", "projects", "orgs" or "ideas"
-let kind = "all"; const PLAIN = new Set(["people", "projects", "orgs", "sources", "studies", "results", "decisions", "me", "health"]);
+let kind = "all"; const PLAIN = new Set(["people", "projects", "orgs", "sources", "studies", "results", "decisions", "me", "health", "essays"]);
 const kindOn = n => kind === "all" || (kind === "ideas" ? !PLAIN.has(n.folder) : n.folder === kind), nodeOn = n => sideOn(n.side) && kindOn(n), noteOn = i => kind === "all" && sideOn(sideOf(i.vault));
 const wordOn = c => (kind === "all" || kind === "ideas") && ideaOn(c);
 const inArea = (n, v) => n.vault === v || n.key === v, touches_ = (w, v) => w !== "*" && (w === v || w === v.split("/")[0] || w.split("/")[0] === v);
@@ -72,7 +72,7 @@ function homeOf(v, f) {
 }
 function layout(g) {
   const N = g.nodes, count = {};
-  N.forEach((n, i) => { n.i = i; n.side = n.vault === "context" ? -1 : 1; n.key = n.vault === "context" ? "context/" + n.folder : n.vault; count[n.key] = (count[n.key] || 0) + 1; n.near = new Set(); n.ideas = []; });
+  N.forEach((n, i) => { n.i = i; n.status ||= ""; n.side = n.vault === "context" ? -1 : 1; n.key = n.vault === "context" ? "context/" + n.folder : n.vault; count[n.key] = (count[n.key] || 0) + 1; n.near = new Set(); n.ideas = []; });
   for (const n of N) {
     const r = rng(n.id), R = .14 + .12 * Math.cbrt(count[n.key]) * 1.5, h = homeOf(n.vault, n.folder), a = r() * TAU, z = r() * 2 - 1, d = R * Math.cbrt(r()), q = Math.sqrt(1 - z * z);
     n.home = h; n.p = [h[0] + d * q * Math.cos(a), h[1] + d * z, h[2] + d * q * Math.sin(a)]; n.seed = r();
@@ -105,7 +105,7 @@ function layout(g) {
     const mid = q => { const ns = c.pages.map(x => N[x]).filter(n => n.side === q), r = rng(c.term + q); return ns.length ? [0, 1, 2].map(i => ns.reduce((t, n) => t + n.p[i], 0) / ns.length + (r() - .5) * .5) : c.p; };
     c.spot = {all: [...c.p], you: mid(-1), research: mid(1)}; c.p = [...c.spot[view]];
   }
-  g.vaults = [...new Set(N.map(n => n.vault))].sort((a, b) => (b === "context") - (a === "context") || N.filter(n => n.vault === b).length - N.filter(n => n.vault === a).length);
+  g.vaults = [...new Set([...N.map(n => n.vault), ...Object.keys(g.questions)])].sort((a, b) => (b === "context") - (a === "context") || N.filter(n => n.vault === b).length - N.filter(n => n.vault === a).length);
   g.inbox.forEach(x => { const r = rng(x.id), h = x.vault === "context" ? [-.7, .1, 0] : homeOf(x.vault), a = r() * TAU, z = r() * 1.6 - .8, q = Math.sqrt(1 - z * z); const out = 1.36 + r() * .16;
     x.p = x.vault === "context" ? [-Math.abs(q * Math.cos(a)) * out, z * .9 * out + .08, q * Math.sin(a) * 1.2 * out] : h.map(v => v * (1.45 + r() * .25) + (r() - .5) * .3); x.p = shift(x.p); x.seed = r(); });
   const apps = [...new Set(g.agents.map(a => a.app))]; let i = 0; const total = g.agents.length + apps.length;
@@ -222,6 +222,7 @@ function relevant() { // what the current selection lights up, or null for every
   else if (s?.kind === "vault" || only) { const v = s?.kind === "vault" ? s.o : only; G.nodes.forEach(n => { if (inArea(n, v)) R.n.add(n.i); }); G.concepts.forEach(c => { if (c.pages.filter(i => inArea(G.nodes[i], v)).length >= 2) R.c.add(c.i); });
     G.agents.forEach(a => { if (uses(a).some(w => touches_(w, v))) R.a.add(a.name); }); }
   else if (s?.kind === "agents") G.agents.forEach(a => R.a.add(a.name));
+  else if (mode === "found") { for (const x of G.insights) { const n = byId(x.page); if (n && foundOn(x)) { R.n.add(n.i); n.near.forEach(i => R.n.add(i)); } } }
   else if (mode === "new") { G.nodes.forEach(n => { if (n.last > windowStart) R.n.add(n.i); }); G.agents.forEach(a => { if (a.last > windowStart) R.a.add(a.name); }); }
   else return null;
   return R;
@@ -321,7 +322,8 @@ function labels(dt) {
     const near = cam.dist < 2.6; if (main || close || near) add("n" + n.i, short(n.title, main ? 60 : 34), n.p, main ? 15 : 11.5, main ? 100 : close ? 50 + n.near.size * .3 + n.heat * 5 : 5 + n.near.size, main ? 1 : close ? .88 : .7, main ? "#ffffff" : "#d5def5", "node", n, (main ? "600" : "500") + " $ " + sans, 46 + n.r * 120);
   }
   if (showAgents) for (const a of G.agents) if ((a.show ?? 0) > .3) add("a" + a.name, a.label, a.p, 11.5, focus?.o === a ? 100 : 45, (a.show ?? 1) * .85, "#e9eefb", "agent", a, "500 $ " + sans, 92);
-  list.sort((a, b) => b.prio - a.prio); const boxes = [], seen = new Set(); words = [];
+  const held = ["#view", "#kinds"].map(s => $(s).getBoundingClientRect()).map(r => [r.left * dpr, r.top * dpr, r.right * dpr, r.bottom * dpr]); // nothing is drawn under the buttons
+  list.sort((a, b) => b.prio - a.prio); const boxes = small() ? [] : held, seen = new Set(); words = [];
   lab.textAlign = "center"; lab.textBaseline = "middle"; lab.lineJoin = "round";
   for (const x of list) {
     lab.font = x.font.replace("$", x.size.toFixed(1) + "px"); const w = lab.measureText(x.text).width, h = x.size, b = [x.x - w / 2 - 5 * dpr, x.y - h * .6, x.x + w / 2 + 5 * dpr, x.y + h * .6];
@@ -405,9 +407,16 @@ function setView(v, stay) { // stay: something is about to be opened, so leave t
   chrome(); drawBars(); tellTime();
 }
 function setKind(k) { kind = k; close(); chrome(); drawBars(); tellTime(); if (k !== "all") showKind(); }
-function showKind() { // everything of one kind as a list, since only some names fit on the map
+const wrote = n => /^\d/.test(n.status) ? new Date(n.status + "T12:00").toLocaleDateString([], {month: "short", day: "numeric", year: "numeric"}) : "";
+function showEssays() { // your essays by where they stand, newest first
+  const N = G.nodes.filter(n => n.folder === "essays" && nodeOn(n)).sort((a, b) => b.status.localeCompare(a.status) || a.title.localeCompare(b.title)), part = (t, f) => { const l = N.filter(f); return l.length ? `<h3>${t}, ${l.length}</h3>${l.map(n => rowPage(n, wrote(n))).join("")}` : ""; };
+  panel(`<h2>Essays</h2><p class="meta">Each page tells how an essay came together, then gives the essay as published.</p>` + (part("Published", wrote) + part("Drafts", n => n.status === "Draft") + part("Planned", n => n.status === "Planned") + part("Plans and collections", n => !n.status) || "<p>None on this side yet.</p>"));
+}
+function showKind() {
+  if (kind === "essays") return showEssays();
+  // everything of one kind as a list, since only some names fit on the map
   const N = G.nodes.filter(nodeOn).sort((a, b) => a.title.localeCompare(b.title)), words = kind === "ideas" ? G.concepts.filter(wordOn) : [], links = n => n.near.size ? plural(n.near.size, "link") : "";
-  panel(`<h2>${{people: "People", projects: "Projects", ideas: "Ideas", orgs: "Organizations"}[kind]}</h2>` + (words.length ? `<h3>Shared across pages, ${words.length}</h3>${chips(words)}` : "")
+  panel(`<h2>${{people: "People", projects: "Projects", ideas: "Ideas", orgs: "Organizations", essays: "Essays"}[kind]}</h2>` + (words.length ? `<h3>Shared across pages, ${words.length}</h3>${chips(words)}` : "")
     + [["Your context", N.filter(n => n.side < 0)], ["Research", N.filter(n => n.side > 0)]].filter(x => x[1].length).map(([t, l]) => `<h3>${t}, ${l.length}</h3>${l.map(n => rowPage(n, links(n), n.side > 0 ? nameOf(n.vault) : "")).join("")}`).join("") + (N.length || words.length ? "" : "<p>None on this side yet.</p>"));
 }
 function choose(s, keep) {
@@ -424,7 +433,8 @@ function press() {
   document.body.classList.toggle('deep', !!sel && ['node', 'idea', 'inbox'].includes(sel.kind));
   document.querySelectorAll("#view button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
   document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === kind));
-  $("#b-new").setAttribute("aria-pressed", mode === "new"); $("#b-health").setAttribute("aria-pressed", mode === "health");
+  $("#b-found").setAttribute("aria-pressed", mode === "found"); $("#b-new").setAttribute("aria-pressed", mode === "new"); $("#b-health").setAttribute("aria-pressed", mode === "health");
+  if (G) foundCount();
   document.querySelectorAll("#legend button").forEach(b => b.classList.toggle("on", b.dataset.v === (sel?.kind === "vault" ? sel.o : sel?.kind === "agents" ? "agents" : "")));
 }
 const rowPage = (n, right = "", sub = "") => `<button class="row" type="button" data-go="node:${esc(n.id)}" style="--c:${color(n.vault)}"><i></i><span>${esc(n.title)}${sub && `<em>${esc(sub)}</em>`}</span><small>${esc(right)}</small></button>`;
@@ -491,6 +501,25 @@ function showNew() {
     + (wait.length ? `<h3>Notes that arrived, ${wait.length}</h3>${wait.map(rowNote).join("")}` : "") + (born.length ? `<h3>New pages, ${born.length}</h3>${born.map(list).join("")}` : "") + (grew.length ? `<h3>Pages that changed, ${grew.length}</h3>${grew.map(list).join("")}` : "")
     + (acts.length ? `<h3>What your agents did</h3>${acts.map(([x, w]) => act(x, w)).join("")}` : ""));
 }
+// ---------- insights: what the overnight research found ----------
+const KEEP = "brain-found", seenFound = new Set(JSON.parse(localStorage.getItem(KEEP) || "[]")); let area = "all";
+const foundOn = x => area === "all" || x.vault === area, fresh = () => G.insights.filter(x => !seenFound.has(x.note));
+const dayName = d => { const t = new Date(d + "T12:00"), n = Math.round((new Date().setHours(12, 0, 0, 0) - t) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : t.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"}); };
+function saw(list) { list.forEach(x => seenFound.add(x.note)); localStorage.setItem(KEEP, JSON.stringify([...seenFound].slice(-600))); }
+function showFound(marked) {
+  const all = G.insights, unread = marked instanceof Set ? marked : new Set(fresh().map(x => x.note)), areas = [...new Set(all.map(x => x.vault))].sort(), list = all.filter(foundOn), by = {}; list.forEach(x => (by[x.date] ||= []).push(x)); showFound.unread = unread;
+  const idea = i => i["Working title"] ? `<div class="idea"><p class="meta">Idea for an essay</p><p><strong>${esc(i["Working title"])}</strong></p><p>${inline(i.Through || "", {id: ""})}</p>${i["The question it opens"] ? `<p><em>${esc(i["The question it opens"])}</em></p>` : ""}</div>` : "";
+  panel(`<h2>What your research found</h2><p class="meta">New findings arrive each morning. A person hasn’t checked them, so open the note and its sources before you rely on one.</p>`
+    + (areas.length > 1 ? `<div class="seg wrap">${["all", ...areas].map(v => `<button type="button" data-area="${esc(v)}" aria-pressed="${v === area}"${v === "all" ? "" : ` style="--c:${color(v)}"`}>${v === "all" ? "All" : `<i></i>${esc(nameOf(v))}`}</button>`).join("")}</div>` : "")
+    + Object.keys(by).map(d => `<h3>${dayName(d)}</h3>` + by[d].map(x => `<article class="found${unread.has(x.note) ? " fresh" : ""}" style="--c:${color(x.vault)}"><p class="where"><i></i>${esc(nameOf(x.vault))}${unread.has(x.note) ? "<b>New</b>" : ""}</p><h4>${esc(x.headline)}</h4><p>${esc(x.what)}</p>${x.why ? `<p class="why"><strong>Why it matters</strong> ${esc(x.why)}</p>` : ""}${idea(x.idea)}
+      <p class="meta"><button class="lk" type="button" data-go="${x.filed ? "node" : "inbox"}:${esc(x.page)}">Read the full note</button> ${plural(x.sources, "source")}${x.partly ? ", partly answered" : ""}</p></article>`).join("")).join("")
+    + (list.length ? "" : "<p>Nothing here yet. The research runs overnight, from 10 PM to 2 AM.</p>"));
+  saw(all); foundCount();
+}
+function foundCount() { // the number on the button, and the newest finding on the map itself
+  const f = fresh(), x = f[0], c = $("#card"); $("#b-found b").textContent = f.length || ""; c.hidden = !x || !!sel || !!mode || kind !== "all" || view === "you";
+  if (x) { c.style.setProperty("--c", color(x.vault)); $("#card-go").innerHTML = `<span class="where"><i></i>New insight, ${esc(nameOf(x.vault))}</span><strong>${esc(x.headline)}</strong>`; $("#card-go").onclick = toggle("found", showFound); $("#card-x").onclick = () => { saw(f); foundCount(); }; }
+}
 function showHealth() {
   const bad = H.checks.filter(c => c.state === "problem"), rows = [...H.checks].sort((a, b) => "problem minor working ok".indexOf(a.state) - "problem minor working ok".indexOf(b.state));
   panel(`<h2>${!H.checks.length ? "Health checks" : bad.length ? `${plural(bad.length, "thing")} to look at` : "Everything is running"}</h2>` + (H.checks.length ? `<p class="meta">${plural(H.checks.length, "check")}, last run ${ago(H.t)}. A small failure is tried again the next night.</p>` + rows.map(c => `<div class="row" style="--c:${STATE_COLOR[c.state]}"><i></i><span>${esc(c.name)}${c.detail ? `<em>${esc(c.detail)}</em>` : ""}</span><small>${STATES[c.state]}</small></div>`).join("") : `<p>${esc(H.error || "No results yet. They are published a few times a day.")}</p>`)
@@ -498,20 +527,21 @@ function showHealth() {
 }
 $("#panel").addEventListener("click", e => {
   if (e.target.closest("[data-forget]")) return SRC.forget();
-  const b = e.target.closest("[data-go],[data-win]"); if (!b) return; e.preventDefault();
+  const b = e.target.closest("[data-go],[data-win],[data-area]"); if (!b) return; e.preventDefault();
+  if (b.dataset.area) { area = b.dataset.area; return showFound(showFound.unread); }
   if (b.dataset.win) { windowName = b.dataset.win; return showNew(); }
   go(b.dataset.go);
 });
 function go(ref) {
   const i = ref.indexOf(":"), kind = ref.slice(0, i), id = ref.slice(i + 1);
-  const o = {node: () => byId(id), inbox: () => G.inbox.find(x => x.id === id), idea: () => G.concepts.find(c => c.term === id), agent: () => G.agents.find(a => a.name === id), vault: () => G.nodes.some(n => inArea(n, id)) && id, agents: () => ({name: ""})}[kind]?.();
+  const o = {node: () => byId(id), inbox: () => G.inbox.find(x => x.id === id), idea: () => G.concepts.find(c => c.term === id), agent: () => G.agents.find(a => a.name === id), vault: () => (G.vaults.includes(id) || G.nodes.some(n => inArea(n, id))) && id, agents: () => ({name: ""})}[kind]?.();
   if (o) { if (kind === "vault") only = o; choose({kind, o}); }
 }
 $("#close").onclick = close;
 $("#view").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.view; if (v && G) setView(v); });
 $("#kinds").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.kind; if (k && G) setKind(k === kind ? "all" : k); });
 const toggle = (m, f) => () => { if (mode === m) return close(); sel = only = null; mode = m; cam.goal = home(); press(); f(); };
-$("#b-new").onclick = toggle("new", showNew); $("#b-health").onclick = toggle("health", showHealth);
+$("#b-found").onclick = toggle("found", showFound); $("#b-new").onclick = toggle("new", showNew); $("#b-health").onclick = toggle("health", showHealth);
 
 // ---------- page text ----------
 function inline(s, o) {
@@ -578,7 +608,7 @@ function drawBars() {
 
 // ---------- data ----------
 function take_graph(g) {
-  const old = G, look = g.look || {}; Object.assign(COLORS, look.colors); Object.assign(NAMES, look.names); for (const v in look.home) HOME[v] ||= look.home[v]; layout(g); G = g; T1 = NOW(); T0 = Math.min(...g.nodes.map(n => n.born)) - 3600; if (live) T = T1;
+  const old = G, look = g.look || {}; Object.assign(COLORS, look.colors); Object.assign(NAMES, look.names); for (const v in look.home) HOME[v] ||= look.home[v]; g.insights ||= []; layout(g); G = g; T1 = NOW(); T0 = Math.min(...g.nodes.map(n => n.born)) - 3600; if (live) T = T1;
   if (old) { // keep what was on screen as it was, and let the new parts grow in
     const was = new Map(old.nodes.map(n => [n.id, eased[n.i]])), wasC = new Map(old.concepts.map(c => [c.term, easedC[c.i]])); eased = g.nodes.map(n => was.get(n.id) ?? 0); easedC = g.concepts.map(c => wasC.get(c.term) ?? 0);
     const fresh = g.nodes.filter(n => n.last > Math.max(...old.nodes.map(o => o.last))).length, notes = g.inbox.filter(x => !old.inbox.some(o => o.id === x.id)).length;
@@ -591,10 +621,10 @@ function take_graph(g) {
 function chrome() {
   $("#q").placeholder = small() ? "Search" : "Search your brain";
   const N = G.nodes.filter(nodeOn), notes = G.inbox.filter(noteOn);
-  $("#stats").textContent = [plural(N.length, "page"), plural(G.links.filter(([a, b]) => nodeOn(G.nodes[a]) && nodeOn(G.nodes[b])).length, "link"), plural(G.concepts.filter(wordOn).length, "shared idea"), plural(notes.length, "note") + " waiting"].filter((t, i) => !i || !t.startsWith("0 ")).slice(0, small() ? 1 : 4).join("  ·  ");
+  $("#stats").textContent = [plural(N.length, "page"), plural(G.links.filter(([a, b]) => nodeOn(G.nodes[a]) && nodeOn(G.nodes[b])).length, "link"), plural(G.concepts.filter(wordOn).length, "shared idea"), plural(notes.length, "note") + " waiting"].filter((t, i) => !i || !t.startsWith("0 ")).slice(0, small() ? 1 : innerWidth < 1400 ? 3 : 4).join("  ·  ");
   const n = N.filter(n => n.last > since).length + notes.filter(i => i.t > since).length; $("#b-new b").textContent = n || "";
   const row = v => `<button type="button" data-v="${esc(v)}" class="${sideOf(v) < 0 ? "" : "gem"}" style="--c:${color(v)}"><i></i>${esc(nameOf(v))}<span>${N.filter(n => inArea(n, v)).length}</span></button>`;
-  const folders = [...new Set(N.filter(n => n.side < 0).map(n => n.key))].sort((a, b) => N.filter(n => n.key === b).length - N.filter(n => n.key === a).length), domains = G.vaults.filter(v => v !== "context" && N.some(n => n.vault === v));
+  const folders = [...new Set(N.filter(n => n.side < 0).map(n => n.key))].sort((a, b) => N.filter(n => n.key === b).length - N.filter(n => n.key === a).length), domains = G.vaults.filter(v => v !== "context" && (kind === "all" ? sideOn(sideOf(v)) : N.some(n => n.vault === v)));
   $("#legend").innerHTML = (view === "you" ? folders.map(row).join("") : view === "research" ? domains.map(row).join("") : (N.some(n => n.side < 0) ? row("context") : "") + `<hr><p>Research</p>` + domains.map(row).join("")) + `<hr><button type="button" data-v="agents"><i class="ring"></i>Agents<span>${G.agents.filter(agentOn).length}</span></button>`; press();
 }
 $("#legend").addEventListener("click", e => { const v = e.target.closest("button")?.dataset.v; if (!v) return; if (v === "agents") return sel?.kind === "agents" ? close() : go("agents:"); sel?.kind === "vault" && sel.o === v ? close() : go("vault:" + v); });
