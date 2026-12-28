@@ -1,6 +1,8 @@
 "use strict";
 // Runs before app.js on a phone. Reads the finished map from a private GitHub repository, with a read-only key that stays on this
 // device. This page holds no data of its own.
+const said = t => { const b = document.createElement("p"); b.style.cssText = "position:fixed;left:16px;right:16px;bottom:90px;z-index:20;color:#ff9aa4;font:14px/1.4 system-ui"; b.textContent = "Something went wrong: " + t; document.body.append(b); };
+addEventListener("error", e => said(e.message || "a file didn’t load")); // shown on screen, since a phone has no console
 (() => {
   const API = "https://api.github.com", BRANCH = "map-data", STORE = "brain-data", owner = location.hostname.split(".")[0], el = s => document.querySelector(s);
   let key = localStorage.getItem("brain-key"), repo = localStorage.getItem("brain-repo"), sha = "", got = {}, wake = null;
@@ -77,5 +79,8 @@
     if (!t.ok) throw no(`GitHub answered with an error (${t.status}). Try again in a minute.`);
     return list[0].full_name;
   }
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // drop the offline helper an earlier version installed
+  if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(l => l.forEach(r => r.unregister())).catch(() => {});
+  try { caches.delete("brain-shell").catch(() => {}); } catch {}
+  el("#boot")?.remove(); // the "Opening" line in the page: if it stays, this file never ran
 })();
