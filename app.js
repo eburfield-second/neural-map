@@ -439,6 +439,10 @@ function press() {
 }
 const rowPage = (n, right = "", sub = "") => `<button class="row" type="button" data-go="node:${esc(n.id)}" style="--c:${color(n.vault)}"><i></i><span>${esc(n.title)}${sub && `<em>${esc(sub)}</em>`}</span><small>${esc(right)}</small></button>`;
 const rowNote = x => `<button class="row" type="button" data-go="inbox:${esc(x.id)}" style="--c:#fff4d6"><i></i><span>${esc(x.title)}</span><small>${ago(x.t)}</small></button>`;
+// what a defined concept means, and the other meanings of the same word
+const defined = c => { const twins = G.concepts.filter(x => x.word === c.word && x !== c), near = (c.relates || []).filter(r => G.concepts.some(x => x.term === r.to) && !twins.some(x => x.term === r.to));
+  return `<p><strong>Means</strong> ${esc(c.means)}</p>${c.is_not ? `<p><strong>Is not</strong> ${esc(c.is_not)}</p>` : ""}${c.contested ? `<p><strong>Contested</strong> ${esc(c.contested)}</p>` : ""}`
+    + (twins.length ? `<h3>Same word, different meaning</h3>${chips(twins)}` : "") + (near.length ? `<h3>Relates to</h3>${near.map(r => `<p class="meta">${esc(r.how[0].toUpperCase() + r.how.slice(1))}</p>${chips([{term: r.to}])}`).join("")}` : ""); };
 const chips = list => `<div class="chips">${list.map(c => `<button type="button" data-go="idea:${esc(c.term)}">${esc(c.term)}</button>`).join("")}</div>`;
 async function showPage(o) {
   const v = o.vault, page = byId(o.id), waiting = !page;
@@ -457,7 +461,7 @@ async function showPage(o) {
 }
 function showIdea(c) {
   const by = {}; c.pages.map(i => G.nodes[i]).forEach(n => (by[n.vault] ||= []).push(n));
-  panel(`<p class="where"><i style="background:#fff"></i>Shared idea</p><h2>${esc(c.term)}</h2><p>${c.bridge ? `Appears in both your own work and your research, on ${plural(c.pages.length, "page")}.` : `Appears on ${plural(c.pages.length, "page")}.`}</p>`
+  panel(`<p class="where"><i style="background:#fff"></i>Shared idea</p><h2>${esc(c.term)}</h2><p>${c.bridge ? `Appears in both your own work and your research, on ${plural(c.pages.length, "page")}.` : `Appears on ${plural(c.pages.length, "page")}.`}</p>` + (c.means ? defined(c) : "")
     + G.vaults.filter(v => by[v]).map(v => `<h3>${esc(nameOf(v))}</h3>${by[v].sort((a, b) => b.last - a.last).map(n => rowPage(n, folderOf(n.folder))).join("")}`).join(""));
 }
 const areaName = w => w === "*" ? "Everything it needs" : w.includes("/") ? folderOf(w.split("/")[1]) : nameOf(w);
